@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WA-Auto | WhatsApp Automation Platform</title>
+  <!-- Google Fonts: Outfit & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- CSS Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+  <!-- Feather Icons CDN -->
+  <script src="https://unpkg.com/feather-icons"></script>
+  <!-- Socket.io Client CDN -->
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+</head>
+<body class="dark-theme">
+  
+  <div class="app-container">
+    
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+      <div class="logo-area">
+        <div class="logo-icon">WA</div>
+        <h2>WA-Auto</h2>
+      </div>
+      
+      <nav class="nav-menu">
+        <a href="#" class="nav-item active" data-tab="sessions">
+          <i data-feather="grid"></i>
+          <span>Sessions</span>
+        </a>
+        <a href="#" class="nav-item" data-tab="chatbot">
+          <i data-feather="cpu"></i>
+          <span>Chatbot Bot</span>
+        </a>
+        <a href="#" class="nav-item" data-tab="scheduler">
+          <i data-feather="calendar"></i>
+          <span>Scheduler</span>
+        </a>
+        <a href="#" class="nav-item" data-tab="logs">
+          <i data-feather="file-text"></i>
+          <span>Activity Logs</span>
+        </a>
+        <a href="#" class="nav-item" data-tab="webhooks">
+          <i data-feather="webhook"></i>
+          <span>Webhooks</span>
+        </a>
+        <a href="#" class="nav-item" data-tab="sandbox">
+          <i data-feather="send"></i>
+          <span>Message Tester</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="/api/docs" target="_blank" class="nav-item swagger-btn">
+          <i data-feather="external-link"></i>
+          <span>Swagger Docs</span>
+        </a>
+        <div class="app-version">v1.0.0 (NestJS)</div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Content -->
+    <main class="main-content">
+      <header class="top-header">
+        <div class="header-title">
+          <h1 id="tab-title">Sessions Manager</h1>
+          <p id="tab-subtitle">Create, connect and monitor your WhatsApp profiles</p>
+        </div>
+        
+        <div class="header-actions">
+          <div class="system-status connected">
+            <span class="status-indicator-dot"></span>
+            <span class="status-text">Server Online</span>
+          </div>
+        </div>
+      </header>
+
+      <div class="content-body">
+        
+        <!-- SESSIONS TAB -->
+        <section id="tab-sessions" class="tab-pane active">
+          <div class="action-bar">
+            <h2>WhatsApp Accounts</h2>
+            <button class="btn btn-primary" onclick="openModal('add-session-modal')">
+              <i data-feather="plus"></i> Add Account
+            </button>
+          </div>
+          
+          <div class="sessions-grid" id="sessions-container">
+            <!-- Dynamically populated session cards -->
+            <div class="loading-state">
+              <div class="spinner"></div>
+              <p>Fetching active sessions...</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- CHATBOT RULES TAB -->
+        <section id="tab-chatbot" class="tab-pane">
+          <div class="two-column-layout">
+            <div class="card form-column">
+              <h3>Create Autoreply Rule</h3>
+              <form id="chatbot-form" onsubmit="handleCreateRule(event)">
+                <div class="form-group">
+                  <label for="rule-session">WhatsApp Session</label>
+                  <select id="rule-session" required>
+                    <option value="">Select a connected session</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="rule-trigger">Trigger Keyword</label>
+                  <input type="text" id="rule-trigger" placeholder="e.g. price, support, hello" required>
+                </div>
+                <div class="form-group">
+                  <label for="rule-match">Match Strategy</label>
+                  <select id="rule-match" required>
+                    <option value="EXACT">Exact Match</option>
+                    <option value="CONTAINS" selected>Contains Word</option>
+                    <option value="REGEX">Regular Expression (Regex)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="rule-reply">Response Text</label>
+                  <textarea id="rule-reply" rows="4" placeholder="Enter auto-response content..." required></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="rule-media">Media URL (Optional)</label>
+                  <input type="url" id="rule-media" placeholder="https://example.com/image.jpg">
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Save Rule</button>
+              </form>
+            </div>
+
+            <div class="card list-column">
+              <h3>Active Rules</h3>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Trigger</th>
+                      <th>Strategy</th>
+                      <th>Response Preview</th>
+                      <th>Active</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rules-table-body">
+                    <!-- Loaded dynamically -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SCHEDULER TAB -->
+        <section id="tab-scheduler" class="tab-pane">
+          <div class="two-column-layout">
+            <div class="card form-column">
+              <h3>Schedule Message</h3>
+              <form id="scheduler-form" onsubmit="handleCreateSchedule(event)">
+                <div class="form-group">
+                  <label for="sched-session">WhatsApp Session</label>
+                  <select id="sched-session" required>
+                    <option value="">Select a connected session</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="sched-phone">Recipient Number</label>
+                  <input type="text" id="sched-phone" placeholder="e.g. 15551234567" required>
+                  <small>Include country code without + or spaces.</small>
+                </div>
+                <div class="form-group">
+                  <label for="sched-datetime">Send Date & Time</label>
+                  <input type="datetime-local" id="sched-datetime" required>
+                </div>
+                <div class="form-group">
+                  <label for="sched-message">Message Text</label>
+                  <textarea id="sched-message" rows="4" placeholder="Type scheduled message..." required></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="sched-media">Media URL (Optional)</label>
+                  <input type="url" id="sched-media" placeholder="https://example.com/image.jpg">
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Schedule Send</button>
+              </form>
+            </div>
+
+            <div class="card list-column">
+              <h3>Schedule Queue</h3>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Recipient</th>
+                      <th>Time</th>
+                      <th>Message</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="schedules-table-body">
+                    <!-- Loaded dynamically -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ACTIVITY LOGS TAB -->
+        <section id="tab-logs" class="tab-pane">
+          <div class="card full-width-card">
+            <div class="card-header">
+              <h3>Message Stream</h3>
+              <button class="btn btn-secondary btn-sm" onclick="fetchLogs()">
+                <i data-feather="refresh-cw"></i> Refresh
+              </button>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Session</th>
+                    <th>Direction</th>
+                    <th>From</th>
+                    <th>To</th>
+                    <th>Message</th>
+                    <th>Type</th>
+                    <th>Time</th>
+                  </tr>
+                </thead>
+                <tbody id="logs-table-body">
+                  <!-- Loaded dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- WEBHOOKS TAB -->
+        <section id="tab-webhooks" class="tab-pane">
+          <div class="two-column-layout">
+            <div class="card form-column">
+              <h3>Configure Webhook</h3>
+              <form id="webhook-form" onsubmit="handleConfigureWebhook(event)">
+                <div class="form-group">
+                  <label for="web-url">Target Endpoint URL</label>
+                  <input type="url" id="web-url" placeholder="https://yourserver.com/callback" required>
+                </div>
+                <div class="form-group">
+                  <label>Subscribed Events</label>
+                  <div class="checkbox-group">
+                    <label class="checkbox-container">
+                      <input type="checkbox" id="event-recv" value="message.received" checked>
+                      <span class="checkmark"></span>
+                      Message Received
+                    </label>
+                    <label class="checkbox-container">
+                      <input type="checkbox" id="event-sent" value="message.sent" checked>
+                      <span class="checkmark"></span>
+                      Message Sent
+                    </label>
+                    <label class="checkbox-container">
+                      <input type="checkbox" id="event-conn" value="connection.update" checked>
+                      <span class="checkmark"></span>
+                      Connection Updates
+                    </label>
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Save Webhook</button>
+              </form>
+            </div>
+
+            <div class="card list-column">
+              <h3>Active Endpoints</h3>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Endpoint URL</th>
+                      <th>Subscribed Events</th>
+                      <th>Secret Key</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="webhooks-table-body">
+                    <!-- Loaded dynamically -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SANDBOX / MESSAGE TESTER TAB -->
+        <section id="tab-sandbox" class="tab-pane">
+          <div class="card max-w-lg mx-auto">
+            <h3>Test Message Despatch</h3>
+            <p class="description">Submit a test payload to send immediately using any active session.</p>
+            <form id="sandbox-form" onsubmit="handleSendSandboxMessage(event)">
+              <div class="form-group">
+                <label for="sandbox-session">WhatsApp Session</label>
+                <select id="sandbox-session" required>
+                  <option value="">Select a connected session</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="sandbox-phone">Destination Phone</label>
+                <input type="text" id="sandbox-phone" placeholder="e.g. 15551234567" required>
+              </div>
+              <div class="form-group">
+                <label for="sandbox-message">Message Text</label>
+                <textarea id="sandbox-message" rows="4" placeholder="Test message body..." required></textarea>
+              </div>
+              <div class="form-group">
+                <label for="sandbox-media">Media URL (Optional)</label>
+                <input type="url" id="sandbox-media" placeholder="https://example.com/photo.jpg">
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">
+                <i data-feather="send"></i> Dispatch Message
+              </button>
+            </form>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+  </div>
+
+  <!-- ADD SESSION MODAL -->
+  <div id="add-session-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Add WhatsApp Account</h3>
+        <span class="close-btn" onclick="closeModal('add-session-modal')">&times;</span>
+      </div>
+      <div class="modal-body">
+        <form id="add-session-form" onsubmit="handleCreateSession(event)">
+          <div class="form-group">
+            <label for="new-session-id">Session ID (Slug / Unique Key)</label>
+            <input type="text" id="new-session-id" placeholder="e.g. personal_profile" required>
+          </div>
+          <div class="form-group">
+            <label for="new-session-name">Account Name (Optional)</label>
+            <input type="text" id="new-session-name" placeholder="e.g. Office WhatsApp">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Generate Connection</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR SCANNER MODAL -->
+  <div id="qr-modal" class="modal">
+    <div class="modal-content modal-qr">
+      <div class="modal-header">
+        <h3 id="qr-title">Link WhatsApp Session</h3>
+        <span class="close-btn" onclick="closeModal('qr-modal')">&times;</span>
+      </div>
+      <div class="modal-body text-center">
+        <p class="qr-description">Scan the QR code below using WhatsApp Link Devices on your phone.</p>
+        
+        <div class="qr-container">
+          <!-- QR image stream -->
+          <img id="qr-image-render" src="" alt="Scan QR Code" style="display: none;">
+          <div class="qr-placeholder" id="qr-loading-placeholder">
+            <div class="spinner"></div>
+            <p id="qr-status-text">Creating connection socket...</p>
+          </div>
+        </div>
+        
+        <div class="qr-footer">
+          <p>Waiting for connection status update...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Toast -->
+  <div id="toast" class="toast"></div>
+
+  <!-- App Script -->
+  <script src="app.js"></script>
+</body>
+</html>

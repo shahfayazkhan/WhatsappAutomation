@@ -1,0 +1,73 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Session {
+  id                String             @id // This will store the session ID (slug/name)
+  name              String?
+  status            String             // CONNECTING, SCAN_QR, CONNECTED, DISCONNECTED
+  phoneNumber       String?            // Phone number of the connected WhatsApp account
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  chatbotRules      ChatbotRule[]
+  scheduledMessages ScheduledMessage[]
+  messageLogs       MessageLog[]
+}
+
+model ChatbotRule {
+  id            String   @id @default(uuid())
+  sessionId     String
+  triggerText   String   // The text trigger (e.g. "hi", "price", etc.)
+  matchType     String   // EXACT, CONTAINS, REGEX
+  replyText     String   // The auto-reply message
+  replyMediaUrl String?  // Optional media URL to attach (image/video/doc)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  session       Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model ScheduledMessage {
+  id          String   @id @default(uuid())
+  sessionId   String
+  phoneNumber String   // Recipient phone number (with country code, e.g. "1234567890@s.whatsapp.net")
+  messageText String   // Message text to send
+  mediaUrl    String?  // Optional media attachment
+  scheduledAt DateTime // Date and time to send
+  status      String   // PENDING, SENT, FAILED
+  error       String?  // Error message if sending failed
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  session     Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model MessageLog {
+  id          String   @id @default(uuid())
+  sessionId   String
+  direction   String   // INCOMING, OUTGOING
+  fromNumber  String
+  toNumber    String
+  messageText String?
+  messageType String   // TEXT, IMAGE, VIDEO, AUDIO, DOCUMENT
+  status      String   // RECEIVED, SENT, READ
+  timestamp   DateTime @default(now())
+  session     Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model WebhookConfig {
+  id        String   @id @default(uuid())
+  url       String
+  isActive  Boolean  @default(true)
+  events    String   // JSON string array: e.g. '["message.received", "connection.updated"]'
+  secret    String   @default(uuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
